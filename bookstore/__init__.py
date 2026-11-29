@@ -8,6 +8,7 @@ from . import models  # noqa: F401  Loads the tables, so migrations can see them
 from .auth import bp as auth_bp
 from .extensions import db, migrate
 from .main import bp as main_bp
+from .staff import bp as staff_bp
 
 MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "migrations"
 
@@ -27,4 +28,5 @@ def create_app(config_overrides=None, instance_path=None):
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
+    app.register_blueprint(staff_bp)
     return app
