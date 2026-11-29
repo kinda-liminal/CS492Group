@@ -1,6 +1,7 @@
 """Pacific Coast Book Store: the Bookstore Management System web app."""
 import os
 from pathlib import Path
+from datetime import timedelta
 
 from flask import Flask
 
@@ -17,6 +18,8 @@ def create_app(config_overrides=None, instance_path=None):
     """Build the app. The tests pass their own settings and folder."""
     app = Flask(__name__, instance_path=instance_path)
     app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev")
+    app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(minutes=10)
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
     if config_overrides:
         app.config.update(config_overrides)
     instance = Path(app.instance_path)
