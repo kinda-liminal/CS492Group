@@ -5,6 +5,7 @@ from pathlib import Path
 from flask import Flask
 
 from . import models  # noqa: F401  Loads the tables, so migrations can see them.
+from .auth import bp as auth_bp
 from .extensions import db, migrate
 from .main import bp as main_bp
 
@@ -24,5 +25,6 @@ def create_app(config_overrides=None, instance_path=None):
     db.init_app(app)
     migrate.init_app(app, db, directory=str(MIGRATIONS_DIR), render_as_batch=True)
 
+    app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
     return app

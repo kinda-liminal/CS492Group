@@ -8,6 +8,13 @@
 <body>
   <header>
     <p><strong>Pacific Coast Book Store</strong></p>
+        {% if g.staff %}
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <p>{{ g.staff.username }} ({{ g.staff.role.name }}) <button type="submit">Log out</button></p>
+      </form>
+    {% else %}
+      <p><a href="{{ url_for('auth.login') }}">Log in</a></p>
+    {% endif %}
   </header>
   <main>
     {% for category, message in get_flashed_messages(with_categories=true) %}
