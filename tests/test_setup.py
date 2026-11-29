@@ -4,10 +4,10 @@ from bookstore.extensions import db
 from bookstore.models import AuditLogEntry
 
 
-def test_home_page_opens(client):
+def test_home_page_sends_visitors_to_login(client):
     response = client.get("/")
-    assert response.status_code == 200
-    assert "Pacific Coast Book Store" in response.get_data(as_text=True)
+    assert response.status_code == 302
+    assert "/login" in response.headers["Location"]
 
 
 def test_migrations_make_the_audit_log_table(app):
