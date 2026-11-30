@@ -25,7 +25,8 @@ class Book(db.Model):
     book_id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     author: Mapped[str] = mapped_column(String(150), nullable=False)
-    isbn: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
+    # Many books from before 1970 have no ISBN, so a book can be saved without one.
+    isbn: Mapped[str | None] = mapped_column(String(20), unique=True, nullable=True)
     genre: Mapped[str] = mapped_column(String(50), nullable=False)
     condition: Mapped[str] = mapped_column(String(30), nullable=False)
     price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)

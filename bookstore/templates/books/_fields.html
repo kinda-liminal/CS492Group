@@ -1,0 +1,24 @@
+<p>
+  <label>Title <input type="text" name="title" value="{{ form.title }}" required autofocus></label>
+  {% if errors.title %}<span class="field-error">{{ errors.title }}</span>{% endif %}
+</p>
+<p>
+  <label>Author <input type="text" name="author" value="{{ form.author }}" required></label>
+  {% if errors.author %}<span class="field-error">{{ errors.author }}</span>{% endif %}
+</p>
+<p>
+  <label>ISBN (optional) <input type="text" name="isbn" value="{{ form.isbn or '' }}"></label>
+  {% if errors.isbn %}<span class="field-error">{{ errors.isbn }}</span>{% endif %}
+</p>
+<p>
+  <label>Genre <input type="text" name="genre" value="{{ form.genre }}" required></label>
+  {% if errors.genre %}<span class="field-error">{{ errors.genre }}</span>{% endif %}
+</p>
+<p>
+  <label>Condition <input type="text" name="condition" value="{{ form.condition }}" required></label>
+  {% if errors.condition %}<span class="field-error">{{ errors.condition }}</span>{% endif %}
+</p>
+<p>
+  <label>Price <input type="number" name="price" value="{{ form.price }}" step="0.01" min="0" required></label>
+  {% if errors.price %}<span class="field-error">{{ errors.price }}</span>{% endif %}
+</p>

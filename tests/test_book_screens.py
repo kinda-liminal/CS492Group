@@ -1,4 +1,4 @@
-"""Tests for the inventory list, Add Book, Edit Book, and Remove Book."""
+"""Tests for the inventory list, Add Book, Edit Book, Remove Book, and the book validation."""
 from decimal import Decimal
 
 import pytest
@@ -16,6 +16,7 @@ HOBBIT = {
     "price": "14.99",
     "quantity": "3",
 }
+ISBN_ERROR = "Enter a valid ISBN-10 or ISBN-13, or leave it empty."
 
 
 def log_in_as(app, client, role_name):
@@ -92,10 +93,10 @@ def test_inventory_list_sends_visitors_to_login(client):
 
 
 def test_duplicate_isbn_shows_an_error(app, client):
-    """A second book with the same ISBN is rejected with a message."""
+    """A second book with the same ISBN is rejected, even when it is typed with hyphens."""
     log_in_as(app, client, "Owner")
     client.post("/books/new", data=HOBBIT)
-    response = client.post("/books/new", data={**HOBBIT, "title": "Another Book"})
+    response = client.post("/books/new", data={**HOBBIT, "title": "Another Book", "isbn": "978-0-547-92822-7"})
     assert response.status_code == 400
     assert "A book with that ISBN already exists." in response.get_data(as_text=True)
     assert count_books(app) == 1
@@ -111,12 +112,84 @@ def test_negative_numbers_are_rejected(app, client, field):
     assert count_books(app) == 0
 
 
-def test_missing_field_is_rejected(app, client):
-    """A book with an empty title is not saved."""
+@pytest.mark.parametrize("field, message", [
+    ("title", "Enter a title."),
+    ("author", "Enter an author."),
+    ("genre", "Enter a genre."),
+    ("condition", "Enter the condition."),
+    ("price", "Enter a price."),
+])
+def test_each_empty_field_gets_its_own_error(app, client, field, message):
+    """A required field that is left empty shows its own message, and the book is not saved."""
     log_in_as(app, client, "Owner")
-    response = client.post("/books/new", data={**HOBBIT, "title": ""})
+    response = client.post("/books/new", data={**HOBBIT, field: ""})
     assert response.status_code == 400
-    assert "Fill in every field." in response.get_data(as_text=True)
+    assert message in response.get_data(as_text=True)
+    assert count_books(app) == 0
+
+
+def test_several_bad_fields_all_show_their_errors(app, client):
+    """Every bad field gets its message in the same response."""
+    log_in_as(app, client, "Owner")
+    response = client.post("/books/new", data={**HOBBIT, "title": "", "price": "-1", "isbn": "12345"})
+    page = response.get_data(as_text=True)
+    assert response.status_code == 400
+    assert "Enter a title." in page
+    assert "be negative." in page
+    assert ISBN_ERROR in page
+    assert count_books(app) == 0
+
+
+def test_books_without_an_isbn_are_saved(app, client):
+    """The ISBN is optional, and two books can both have none."""
+    log_in_as(app, client, "Owner")
+    client.post("/books/new", data={**HOBBIT, "isbn": ""})
+    client.post("/books/new", data={**HOBBIT, "isbn": "", "title": "Another Book"})
+    with app.app_context():
+        books = db.session.scalars(db.select(Book)).all()
+        assert len(books) == 2
+        assert all(book.isbn is None for book in books)
+
+
+@pytest.mark.parametrize("isbn", ["9780547928228", "12345", "97805479282AB"])
+def test_bad_isbns_are_rejected(app, client, isbn):
+    """A wrong check digit, a wrong length, and letters are all rejected."""
+    log_in_as(app, client, "Owner")
+    response = client.post("/books/new", data={**HOBBIT, "isbn": isbn})
+    assert response.status_code == 400
+    assert ISBN_ERROR in response.get_data(as_text=True)
+    assert count_books(app) == 0
+
+
+@pytest.mark.parametrize("typed, saved", [
+    ("978-0-547-92822-7", "9780547928227"),
+    ("0-306-40615-2", "0306406152"),
+    ("080442957x", "080442957X"),
+])
+def test_good_isbns_are_saved_without_hyphens(app, client, typed, saved):
+    """An ISBN-13 or ISBN-10 is accepted with or without hyphens, and always saved the same way."""
+    log_in_as(app, client, "Owner")
+    client.post("/books/new", data={**HOBBIT, "isbn": typed})
+    with app.app_context():
+        assert db.session.scalars(db.select(Book)).one().isbn == saved
+
+
+@pytest.mark.parametrize("price", ["abc", "NaN", "Infinity"])
+def test_price_that_is_not_a_number_is_rejected(app, client, price):
+    """The price has to be a real number."""
+    log_in_as(app, client, "Owner")
+    response = client.post("/books/new", data={**HOBBIT, "price": price})
+    assert response.status_code == 400
+    assert "Price must be a number." in response.get_data(as_text=True)
+    assert count_books(app) == 0
+
+
+def test_quantity_that_is_not_a_whole_number_is_rejected(app, client):
+    """The quantity has to be a whole number."""
+    log_in_as(app, client, "Owner")
+    response = client.post("/books/new", data={**HOBBIT, "quantity": "1.5"})
+    assert response.status_code == 400
+    assert "Quantity must be a whole number." in response.get_data(as_text=True)
     assert count_books(app) == 0
 
 
@@ -157,6 +230,26 @@ def test_edit_rejects_the_isbn_of_another_book(app, client):
     assert "A book with that ISBN already exists." in response.get_data(as_text=True)
     with app.app_context():
         assert db.session.get(Book, dune_id).isbn == "9780441172719"
+
+
+def test_edit_rejects_a_bad_isbn(app, client):
+    """Edit Book checks the ISBN the same way Add Book does."""
+    book_id = add_book(app)
+    log_in_as(app, client, "Owner")
+    response = client.post(f"/books/{book_id}/edit", data=edit_form(isbn="12345"))
+    assert response.status_code == 400
+    assert ISBN_ERROR in response.get_data(as_text=True)
+    with app.app_context():
+        assert db.session.get(Book, book_id).isbn == HOBBIT["isbn"]
+
+
+def test_edit_can_take_the_isbn_off_a_book(app, client):
+    """Saving an edit with an empty ISBN leaves the book with no ISBN."""
+    book_id = add_book(app)
+    log_in_as(app, client, "Owner")
+    client.post(f"/books/{book_id}/edit", data=edit_form(isbn=""))
+    with app.app_context():
+        assert db.session.get(Book, book_id).isbn is None
 
 
 def test_employee_cannot_edit_or_remove_a_book(app, client):
