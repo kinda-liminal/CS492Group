@@ -28,6 +28,10 @@ Do these steps one time, after you get access to the repository.
    `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` one time, then try again.
 4. Install the dependencies: `pip install -r requirements.txt`
 5. Create your local database: `flask db upgrade`
+6. Make the first Owner account: `flask auth create-owner`
+
+   The command asks for a username, then for a password two times. The app has no sign-up page, so this
+   account is the only way in. The command works one time. The Owner makes all other accounts in the app.
 
 ## Run
 
@@ -35,7 +39,7 @@ Do these steps one time, after you get access to the repository.
 flask run
 ```
 
-Then open http://127.0.0.1:5000. Press Ctrl+C to stop the server.
+Then open http://127.0.0.1:5000 and log in with the Owner account. Press Ctrl+C to stop the server.
 
 ## Test
 
@@ -54,10 +58,53 @@ pip install -r requirements.txt
 flask db upgrade
 ```
 
+## User notes
+
+### Roles
+
+| Action | Owner | Manager | Employee |
+| --- | --- | --- | --- |
+| See the inventory | Yes | Yes | Yes |
+| Add, edit, and remove books | Yes | Yes | No |
+| Manage staff accounts | Yes | No | No |
+
+### Log in and log out
+
+- Every page needs a login. The app sends you to the login page if you are not logged in.
+- After 5 failed logins, the account is locked for 15 minutes. The Owner can unlock it sooner.
+- The app logs you out after 10 minutes with no activity.
+- To log out, select the log out button at the top of the page.
+
+### Staff accounts (Owner only)
+
+Select **Staff accounts** at the top of the page. On this page, the Owner can:
+
+- Make a new account with a username, a password, and a role.
+- Change the role of an account.
+- Unlock a locked account.
+- Deactivate an account. A deactivated account cannot log in. You cannot deactivate your own account.
+
+### Inventory
+
+Select **Inventory** at the top of the page to see every book in the store.
+
+- **Add a book:** Select **Add a book**, fill in the boxes, and select **Add book**. The ISBN is optional,
+  because many books from before 1970 have none. If you enter one, it must be a valid ISBN-10 or ISBN-13,
+  with or without hyphens. If a box has a mistake, the error shows next to that box and the book is not saved.
+- **Edit a book:** Select **Edit** next to the book, make the change, and select **Save changes**. You cannot
+  change the quantity here. If another person saved the same book after you opened it, the app does not save
+  your change and asks you to make it again.
+- **Remove a book:** Select **Remove** next to the book, then select **Yes, remove it**. A removed book no
+  longer shows in the inventory.
+
+The app records each login failure that locks an account, each denied page, and each change to a book or a
+staff account in the audit log.
+
 ## Database
 
 - The database is the file `instance/bookstore.db`. Each person has their own copy, and Git ignores it.
-- To start over with an empty database, delete `instance/bookstore.db`, then run `flask db upgrade`.
+- To start over with an empty database, delete `instance/bookstore.db`, then run `flask db upgrade` and
+  `flask auth create-owner`.
 - To change a table, change its model in `bookstore/models/`, then run:
   ```
   flask db migrate -m "describe the change"
