@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Book Inventory - Pacific Coast Book Store</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 30px;
+            background: #f4f6f8;
+        }
+        h1, h2 {
+            color: #26384a;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+        }
+        th, td {
+            padding: 12px;
+            border: 1px solid #ddd;
+            text-align: left;
+        }
+        th {
+            background: #26384a;
+            color: white;
+        }
+        a {
+            color: #26384a;
+        }
+    </style>
+</head>
+<body>
+    <h1>Pacific Coast Book Store</h1>
+    <h2>Book Inventory</h2>
+
+    <p><a href="{{ url_for('book.add') }}">Add New Book</a></p>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Title</th>
+                <th>Author</th>
+                <th>ISBN</th>
+                <th>Genre</th>
+                <th>Condition</th>
+                <th>Price</th>
+                <th>Quantity</th>
+                <th>Low Stock</th>
+                <th>Active</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for book in books %}
+            <tr>
+                <td>{{ book.title }}</td>
+                <td>{{ book.author }}</td>
+                <td>{{ book.isbn }}</td>
+                <td>{{ book.genre }}</td>
+                <td>{{ book.condition }}</td>
+                <td>${{ "%.2f"|format(book.price) }}</td>
+                <td>{{ book.quantity }}</td>
+                <td>{{ book.low_stock_threshold }}</td>
+                <td>{{ "Yes" if book.is_active else "No" }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="9">No books have been added yet.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

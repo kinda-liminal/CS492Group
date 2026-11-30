@@ -4,3 +4,4 @@ instance/
 .env
 *.db
 .pytest_cache/
+.idea/
