@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Edit a book - Pacific Coast Book Store{% endblock %}
+{% block content %}
+  <h1>Edit a book</h1>
+  <form method="post" action="{{ url_for('books.edit', book_id=book.book_id) }}">
+    <input type="hidden" name="version" value="{{ book.version }}">
+    <p><label>Title <input type="text" name="title" value="{{ form.title }}" required autofocus></label></p>
+    <p><label>Author <input type="text" name="author" value="{{ form.author }}" required></label></p>
+    <p><label>ISBN <input type="text" name="isbn" value="{{ form.isbn }}" required></label></p>
+    <p><label>Genre <input type="text" name="genre" value="{{ form.genre }}" required></label></p>
+    <p><label>Condition <input type="text" name="condition" value="{{ form.condition }}" required></label></p>
+    <p><label>Price <input type="number" name="price" value="{{ form.price }}" step="0.01" min="0" required></label></p>
+    <p><button type="submit">Save changes</button></p>
+  </form>
+{% endblock %}

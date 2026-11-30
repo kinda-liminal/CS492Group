@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Inventory - Pacific Coast Book Store{% endblock %}
 {% block content %}
+  {% set can_manage = g.staff.role.name in ("Owner", "Manager") %}
   <h1>Inventory</h1>
-  {% if g.staff.role.name in ("Owner", "Manager") %}
+  {% if can_manage %}
     <p><a href="{{ url_for('books.create') }}">Add a book</a></p>
   {% endif %}
   {% if books %}
@@ -16,6 +17,7 @@
           <th>Condition</th>
           <th>Price</th>
           <th>Quantity</th>
+          {% if can_manage %}<th>Actions</th>{% endif %}
         </tr>
       </thead>
       <tbody>
@@ -28,6 +30,12 @@
             <td>{{ book.condition }}</td>
             <td>${{ "%.2f"|format(book.price) }}</td>
             <td>{{ book.quantity }}</td>
+            {% if can_manage %}
+              <td>
+                <a href="{{ url_for('books.edit', book_id=book.book_id) }}">Edit</a>
+                <a href="{{ url_for('books.remove', book_id=book.book_id) }}">Remove</a>
+              </td>
+            {% endif %}
           </tr>
         {% endfor %}
       </tbody>

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Remove a book - Pacific Coast Book Store{% endblock %}
+{% block content %}
+  <h1>Remove a book</h1>
+  <p>Remove <strong>{{ book.title }}</strong> by {{ book.author }} from the inventory?</p>
+  <form method="post" action="{{ url_for('books.remove', book_id=book.book_id) }}">
+    <p><button type="submit">Yes, remove it</button></p>
+  </form>
+  <p><a href="{{ url_for('books.index') }}">No, keep it</a></p>
+{% endblock %}
