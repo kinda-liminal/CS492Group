@@ -8,7 +8,6 @@ from sqlalchemy.orm import Mapped, mapped_column
 from ..extensions import db
 
 
-
 class Book(db.Model):
     """A book in the bookstore inventory table."""
 
