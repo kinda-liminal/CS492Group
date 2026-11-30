@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Inventory - Pacific Coast Book Store{% endblock %}
+{% block content %}
+  <h1>Inventory</h1>
+  {% if g.staff.role.name in ("Owner", "Manager") %}
+    <p><a href="{{ url_for('books.create') }}">Add a book</a></p>
+  {% endif %}
+  {% if books %}
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Author</th>
+          <th>ISBN</th>
+          <th>Genre</th>
+          <th>Condition</th>
+          <th>Price</th>
+          <th>Quantity</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for book in books %}
+          <tr>
+            <td>{{ book.title }}</td>
+            <td>{{ book.author }}</td>
+            <td>{{ book.isbn }}</td>
+            <td>{{ book.genre }}</td>
+            <td>{{ book.condition }}</td>
+            <td>${{ "%.2f"|format(book.price) }}</td>
+            <td>{{ book.quantity }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>No books yet.</p>
+  {% endif %}
+{% endblock %}
