@@ -1,4 +1,5 @@
 """The book screens: the inventory list, Add Book, Edit Book, and Remove Book."""
+import re
 from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
@@ -9,7 +10,14 @@ from ..models import AuditLogEntry, Book
 
 bp = Blueprint("books", __name__, url_prefix="/books")
 
-REQUIRED_FIELDS = ("title", "author", "isbn", "genre", "condition", "price")
+# The condition is required because it sets the price of a rare book.
+REQUIRED_FIELDS = {
+    "title": "Enter a title.",
+    "author": "Enter an author.",
+    "genre": "Enter a genre.",
+    "condition": "Enter the condition.",
+    "price": "Enter a price.",
+}
 CONFLICT_ERROR = (
     "Someone else saved this book after you opened it. "
     "The page now shows the saved book, so make your change again."
@@ -34,31 +42,52 @@ def get_active_book(book_id):
     return book
 
 
+def clean_isbn(text):
+    """The ISBN with its hyphens and spaces taken out, so the same ISBN is always saved the same way."""
+    return text.replace("-", "").replace(" ", "").upper()
+
+
+def is_valid_isbn(isbn):
+    """True for an ISBN-10 or ISBN-13 that has the right check digit."""
+    if re.fullmatch(r"[0-9]{9}[0-9X]", isbn):
+        digits = [10 if character == "X" else int(character) for character in isbn]
+        return sum((10 - place) * digit for place, digit in enumerate(digits)) % 11 == 0
+    if re.fullmatch(r"[0-9]{13}", isbn):
+        return sum(int(character) * (3 if place % 2 else 1) for place, character in enumerate(isbn)) % 10 == 0
+    return False
+
+
 def check_book(form, book=None):
-    """Check the fields that Add Book and Edit Book share. Return the error, or None."""
-    if any(not form.get(name) for name in REQUIRED_FIELDS):
-        return "Fill in every field."
-    try:
-        price = Decimal(form["price"])
-    except InvalidOperation:
-        return "Price must be a number."
-    if price < 0:
-        return "Price can't be negative."
-    other = db.session.scalars(db.select(Book).filter_by(isbn=form["isbn"])).first()
-    if other is not None and other is not book:
-        return "A book with that ISBN already exists."
-    return None
+    """Check the fields that Add Book and Edit Book share. Return the error for each bad field."""
+    errors = {name: message for name, message in REQUIRED_FIELDS.items() if not form.get(name)}
+    if form.get("price"):
+        try:
+            price = Decimal(form["price"])
+        except InvalidOperation:
+            price = None
+        if price is None or not price.is_finite():
+            errors["price"] = "Price must be a number."
+        elif price < 0:
+            errors["price"] = "Price can't be negative."
+    isbn = clean_isbn(form.get("isbn", ""))
+    if isbn and not is_valid_isbn(isbn):
+        errors["isbn"] = "Enter a valid ISBN-10 or ISBN-13, or leave it empty."
+    elif isbn:
+        other = db.session.scalars(db.select(Book).filter_by(isbn=isbn)).first()
+        if other is not None and other is not book:
+            errors["isbn"] = "A book with that ISBN already exists."
+    return errors
 
 
 def check_quantity(form):
-    """Check the starting quantity on Add Book. Return the error, or None."""
+    """Check the starting quantity on Add Book. Return the error for the field, if it has one."""
     try:
         quantity = int(form.get("quantity") or 0)
     except ValueError:
-        return "Quantity must be a whole number."
+        return {"quantity": "Quantity must be a whole number."}
     if quantity < 0:
-        return "Quantity can't be negative."
-    return None
+        return {"quantity": "Quantity can't be negative."}
+    return {}
 
 
 @bp.route("")
@@ -76,18 +105,17 @@ def index():
 def create():
     """The Add Book screen. Owners and Managers can add a book."""
     if request.method == "GET":
-        return render_template("books/new.html", form={})
+        return render_template("books/new.html", form={}, errors={})
 
     form = {name: request.form.get(name, "").strip() for name in request.form}
-    error = check_book(form) or check_quantity(form)
-    if error:
-        flash(error, "error")
-        return render_template("books/new.html", form=form), 400
+    errors = {**check_book(form), **check_quantity(form)}
+    if errors:
+        return render_template("books/new.html", form=form, errors=errors), 400
 
     book = Book(
         title=form["title"],
         author=form["author"],
-        isbn=form["isbn"],
+        isbn=clean_isbn(form.get("isbn", "")) or None,
         genre=form["genre"],
         condition=form["condition"],
         price=Decimal(form["price"]),
@@ -108,20 +136,19 @@ def edit(book_id):
     """The Edit Book screen. An edit saves only when nobody else saved the book first."""
     book = get_active_book(book_id)
     if request.method == "GET":
-        return render_template("books/edit.html", book=book, form=book)
+        return render_template("books/edit.html", book=book, form=book, errors={})
 
     form = {name: request.form.get(name, "").strip() for name in request.form}
     if form.get("version") != str(book.version):
         flash(CONFLICT_ERROR, "error")
-        return render_template("books/edit.html", book=book, form=book), 409
-    error = check_book(form, book)
-    if error:
-        flash(error, "error")
-        return render_template("books/edit.html", book=book, form=form), 400
+        return render_template("books/edit.html", book=book, form=book, errors={}), 409
+    errors = check_book(form, book)
+    if errors:
+        return render_template("books/edit.html", book=book, form=form, errors=errors), 400
 
     book.title = form["title"]
     book.author = form["author"]
-    book.isbn = form["isbn"]
+    book.isbn = clean_isbn(form.get("isbn", "")) or None
     book.genre = form["genre"]
     book.condition = form["condition"]
     book.price = Decimal(form["price"])
