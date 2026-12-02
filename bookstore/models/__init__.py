@@ -3,3 +3,4 @@
 from .audit_log import AuditLogEntry  # noqa: F401
 from .staff import Role, StaffAccount # noqa: F401
 from .book import Book # noqa: F401
+from .stock_movement import StockMovement  # noqa: F401

@@ -68,7 +68,7 @@ def check_book(form, book=None):
         if price is None or not price.is_finite():
             errors["price"] = "Price must be a number."
         elif price < 0:
-            errors["price"] = "Price can't be negative."
+            errors["price"] = "Price cannot be negative."
     isbn = clean_isbn(form.get("isbn", ""))
     if isbn and not is_valid_isbn(isbn):
         errors["isbn"] = "Enter a valid ISBN-10 or ISBN-13, or leave it empty."
@@ -86,7 +86,7 @@ def check_quantity(form):
     except ValueError:
         return {"quantity": "Quantity must be a whole number."}
     if quantity < 0:
-        return {"quantity": "Quantity can't be negative."}
+        return {"quantity": "Quantity cannot be negative."}
     return {}
 
 
