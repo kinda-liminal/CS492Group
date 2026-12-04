@@ -1,17 +1,16 @@
-""""Saves changes within Book Inventory table"""
+"""The stock movements table."""
 
-from datetime import datetime, timezone
+from datetime import datetime
 
 from sqlalchemy import ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..extensions import db
+from .audit_log import utc_now
 
-def utc_now():
-    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 class StockMovement(db.Model):
-
+    """Represent a recorded change in a book's stock."""
     __tablename__ = "stock_movements"
 
     movement_id: Mapped[int] = mapped_column(primary_key=True)

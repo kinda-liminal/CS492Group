@@ -1,17 +1,17 @@
-
 """Tests for book stock updates."""
 
 from decimal import Decimal
 
 import pytest
+from flask import app
 
 from bookstore.extensions import db
-from bookstore.models import Book, StockMovement
+from bookstore.models import Book, StockMovement, stock_movement
 from bookstore.services.stock import (
     BookNotFoundError,
     DuplicateSourceKeyError,
     InsufficientStockError,
-    update_stock,
+    adjust_stock
 )
 
 
@@ -36,11 +36,14 @@ def test_increase_stock(app):
         db.session.add(book)
         db.session.commit()
 
-        result = update_stock(book.book_id, 5, "purchase-001")
+        book_id = book.book_id
+        result = adjust_stock(book_id, 5, "purchase-001")
 
         assert result == 15
+        db.session.commit()
 
-        updated_book = db.session.get(Book, book.book_id)
+    with app.app_context():
+        updated_book = db.session.get(Book, book_id)
         assert updated_book.quantity == 15
 
         movement = db.session.scalar(
@@ -49,7 +52,7 @@ def test_increase_stock(app):
             )
         )
         assert movement.quantity_change == 5
-        assert movement.book_id == book.book_id
+        assert movement.book_id == book_id
 
 
 def test_decrease_stock(app):
@@ -59,11 +62,14 @@ def test_decrease_stock(app):
         db.session.add(book)
         db.session.commit()
 
-        result = update_stock(book.book_id, -3, "sale-001")
+        book_id = book.book_id
+        result = adjust_stock(book_id, -3, "sale-001")
 
         assert result == 7
+        db.session.commit()
 
-        updated_book = db.session.get(Book, book.book_id)
+    with app.app_context():
+        updated_book = db.session.get(Book, book_id)
         assert updated_book.quantity == 7
 
         movement = db.session.scalar(
@@ -72,6 +78,7 @@ def test_decrease_stock(app):
             )
         )
         assert movement.quantity_change == -3
+        assert movement.book_id == book_id
 
 
 def test_insufficient_stock_is_rejected(app):
@@ -81,17 +88,23 @@ def test_insufficient_stock_is_rejected(app):
         db.session.add(book)
         db.session.commit()
 
-        with pytest.raises(InsufficientStockError):
-            update_stock(book.book_id, -5, "sale-002")
+        book_id = book.book_id
 
-        updated_book = db.session.get(Book, book.book_id)
+        with pytest.raises(InsufficientStockError):
+            adjust_stock(book_id, -5, "sale-002")
+
+        db.session.rollback()
+
+    with (app.app_context()):
+        updated_book = db.session.get(Book, book_id)
         assert updated_book.quantity == 2
 
-        assert db.session.scalar(
+        movement = db.session.scalar(
             db.select(StockMovement).where(
                 StockMovement.source_key == "sale-002"
             )
-        ) is None
+        )
+        assert movement is None
 
 
 def test_duplicate_source_key_is_rejected(app):
@@ -101,12 +114,17 @@ def test_duplicate_source_key_is_rejected(app):
         db.session.add(book)
         db.session.commit()
 
-        update_stock(book.book_id, 5, "purchase-002")
+        book_id = book.book_id
+        adjust_stock(book.book_id, 5, "purchase-002")
+        db.session.commit()
 
         with pytest.raises(DuplicateSourceKeyError):
-            update_stock(book.book_id, 5, "purchase-002")
+            adjust_stock(book_id, 5, "purchase-002")
 
-        updated_book = db.session.get(Book, book.book_id)
+        db.session.rollback()
+
+    with app.app_context():
+        updated_book = db.session.get(Book, book_id)
         assert updated_book.quantity == 15
 
         movements = db.session.scalars(
@@ -121,7 +139,7 @@ def test_missing_book_is_rejected(app):
     """An update cannot be made for a book that does not exist."""
     with app.app_context():
         with pytest.raises(BookNotFoundError):
-            update_stock(999999, 5, "purchase-003")
+            adjust_stock(999999, 5, "purchase-003")
 
 
 @pytest.mark.parametrize(
@@ -138,4 +156,39 @@ def test_invalid_stock_update_is_rejected(app, quantity_change, source_key):
     """Zero changes, non-integer changes, and blank keys are rejected."""
     with app.app_context():
         with pytest.raises(ValueError):
-            update_stock(1, quantity_change, source_key)
+            adjust_stock(1, quantity_change, source_key)
+
+def test_rollback(app):
+    with app.app_context():
+        book_one = make_book(title="Book one", quantity=10)
+        book_two = make_book(title="Book two", quantity=2)
+
+        db.session.add_all([book_one, book_two])
+        db.session.commit()
+
+        book_one_id = book_one.book_id
+        book_two_id = book_two.book_id
+
+        adjust_stock(book_one_id, 5, "rollback-001")
+
+        with pytest.raises(InsufficientStockError):
+            adjust_stock(book_two_id, -5, "rollback-002")
+
+        db.session.rollback()
+
+    with app.app_context():
+        saved_book_one = db.session.get(Book, book_one_id)
+        saved_book_two = db.session.get(Book, book_two_id)
+
+        assert saved_book_one.quantity == 10
+        assert saved_book_two.quantity == 2
+
+        movements = db.session.scalars(
+            db.select(StockMovement).where(
+                StockMovement.source_key.in_(
+                    ["rollback-001", "rollback-002"]
+                )
+            )
+        ).all()
+
+        assert len(movements) == 0

@@ -1,8 +1,8 @@
-"""Add stock movements
+"""Add the stock movements table
 
-Revision ID: 686620208d58
+Revision ID: 37a3e7267b19
 Revises: a49787a0a0bd
-Create Date: 2026-12-02 06:31:10.198497
+Create Date: 2026-12-04 00:59:05.335912
 
 """
 from alembic import op
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
-revision = '686620208d58'
+revision = '37a3e7267b19'
 down_revision = 'a49787a0a0bd'
 branch_labels = None
 depends_on = None

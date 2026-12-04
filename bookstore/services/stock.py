@@ -1,4 +1,3 @@
-
 """Services for updating book inventory."""
 
 from sqlalchemy import select
@@ -24,7 +23,7 @@ class InsufficientStockError(StockUpdateError):
     """Raised when a stock decrease would make quantity negative."""
 
 
-def update_stock(book_id, quantity_change, source_key):
+def adjust_stock(book_id, quantity_change, source_key):
     """Update book quantity and record the movement atomically."""
 
     if not isinstance(quantity_change, int) or isinstance(quantity_change, bool):
@@ -38,64 +37,39 @@ def update_stock(book_id, quantity_change, source_key):
 
     source_key = source_key.strip()
 
-    try:
-        session = db.session()
+    existing_movement = db.session.scalar(
+        select(StockMovement).where(
+            StockMovement.source_key == source_key
+        )
+    )
 
-        transaction = (
-            session.begin_nested()
-            if session.in_transaction()
-            else session.begin()
+    if existing_movement is not None:
+        raise DuplicateSourceKeyError(
+            f"Source key '{source_key}' has already been used."
         )
 
-        with transaction:
-            existing_movement = db.session.scalar(
-                select(StockMovement).where(
-                    StockMovement.source_key == source_key
-                )
-            )
+    book = db.session.get(Book, book_id)
 
-            if existing_movement is not None:
-                raise DuplicateSourceKeyError(
-                    f"Source key '{source_key}' has already been used."
-                )
-
-            book = db.session.get(Book, book_id)
-
-            if book is None:
-                raise BookNotFoundError(
-                    f"Book with ID {book_id} was not found."
-                )
-
-            new_quantity = book.quantity + quantity_change
-
-            if new_quantity < 0:
-                raise InsufficientStockError(
-                    "Stock quantity cannot be negative."
-                )
-
-            book.quantity = new_quantity
-
-            movement = StockMovement(
-                book_id=book.book_id,
-                quantity_change=quantity_change,
-                source_key=source_key,
-            )
-            db.session.add(movement)
-
-    except IntegrityError:
-        db.session.rollback()
-
-        existing_movement = db.session.scalar(
-            select(StockMovement).where(
-                StockMovement.source_key == source_key
-            )
+    if book is None:
+        raise BookNotFoundError(
+                f"Book with ID {book_id} was not found."
         )
 
-        if existing_movement is not None:
-            raise DuplicateSourceKeyError(
-                f"Source key '{source_key}' has already been used."
-            )
+    new_quantity = book.quantity + quantity_change
 
-        raise
+    if new_quantity < 0:
+        raise InsufficientStockError(
+            "Stock quantity cannot be negative."
+        )
+
+    book.quantity = new_quantity
+
+    movement = StockMovement(
+        book_id=book.book_id,
+        quantity_change=quantity_change,
+        source_key=source_key,
+        )
+    db.session.add(movement)
+    db.session.flush()
 
     return new_quantity
