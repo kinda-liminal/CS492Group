@@ -93,11 +93,19 @@ def check_quantity(form):
 @bp.route("")
 @login_required
 def index():
-    """The inventory list: every active book, sorted by title."""
-    books = db.session.execute(
-        db.select(Book).where(Book.is_active).order_by(Book.title)
-    ).scalars().all()
-    return render_template("books/index.html", books=books)
+    """The inventory list: every active book, sorted by title. Adds optional search filtering"""
+    search = request.args.get("search", "").strip()
+    query = db.select(Book).where(Book.is_active)
+    if search:
+        query = query.where(
+            Book.title.icontains(search, autoescape=True)
+            | Book.author.icontains(search, autoescape=True)
+            | (Book.isbn == clean_isbn(search))
+        )
+    query = query.order_by(Book.title)
+    page = request.args.get("page", 1, type=int)
+    pagination = db.paginate(query, page=page, per_page=25, error_out=False)
+    return render_template("books/index.html", books=pagination.items, pagination=pagination)
 
 
 @bp.route("/new", methods=["GET", "POST"])
