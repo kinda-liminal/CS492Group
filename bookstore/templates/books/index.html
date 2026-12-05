@@ -6,6 +6,15 @@
   {% if can_manage %}
     <p><a href="{{ url_for('books.create') }}">Add a book</a></p>
   {% endif %}
+  <form method="GET">
+        <input
+            type="search"
+            name="search"
+            placeholder="Search title, author, or ISBN"
+            value="{{ request.args.get("search", "") }}"
+        >
+        <button type="submit">Search</button>
+    </form>
   {% if books %}
     <table>
       <thead>
@@ -39,8 +48,32 @@
           </tr>
         {% endfor %}
       </tbody>
-    </table>
+    </table> {% if pagination.pages > 1 %}
+      <div class="pagination">
+        {% if pagination.has_prev %}
+          <a href="{{ url_for('books.index', page=pagination.prev_num, search=request.args.get('search', '')) }}">&laquo; Previous</a>
+        {% endif %}
+        {% for page_num in pagination.iter_pages(left_edge=2, right_edge=2, left_current=2, right_current=2) %}
+          {% if page_num %}
+            {% if page_num == pagination.page %}
+              <span>{{ page_num }}</span>
+            {% else %}
+              <a href="{{ url_for('books.index', page=page_num, search=request.args.get('search', '')) }}">{{ page_num }}</a>
+            {% endif %}
+          {% else %}
+            <span>...</span>
+          {% endif %}
+        {% endfor %}
+        {% if pagination.has_next %}
+          <a href="{{ url_for('books.index', page=pagination.next_num, search=request.args.get('search', '')) }}">Next &raquo;</a>
+        {% endif %}
+      </div>
+    {% endif %}
   {% else %}
-    <p>No books yet.</p>
+    {% if request.args.get("search","").strip() %}
+      <p>No Results.</p>
+    {% else %}
+      <p>No books yet.</p>
+    {% endif %}
   {% endif %}
 {% endblock %}
