@@ -1,7 +1,6 @@
 """Services for updating book inventory."""
 
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db
 from ..models import Book, StockMovement
@@ -23,13 +22,13 @@ class InsufficientStockError(StockUpdateError):
     """Raised when a stock decrease would make quantity negative."""
 
 
-def adjust_stock(book_id, quantity_change, source_key):
+def adjust_stock(book_id, delta, source_key):
     """Update book quantity and record the movement atomically."""
 
-    if not isinstance(quantity_change, int) or isinstance(quantity_change, bool):
+    if not isinstance(delta, int) or isinstance(delta, bool):
         raise ValueError("Quantity change must be an integer.")
 
-    if quantity_change == 0:
+    if delta == 0:
         raise ValueError("Quantity change cannot be zero.")
 
     if not isinstance(source_key, str) or not source_key.strip():
@@ -52,10 +51,10 @@ def adjust_stock(book_id, quantity_change, source_key):
 
     if book is None:
         raise BookNotFoundError(
-                f"Book with ID {book_id} was not found."
+            f"Book with ID {book_id} was not found."
         )
 
-    new_quantity = book.quantity + quantity_change
+    new_quantity = book.quantity + delta
 
     if new_quantity < 0:
         raise InsufficientStockError(
@@ -66,9 +65,9 @@ def adjust_stock(book_id, quantity_change, source_key):
 
     movement = StockMovement(
         book_id=book.book_id,
-        quantity_change=quantity_change,
+        delta=delta,
         source_key=source_key,
-        )
+    )
     db.session.add(movement)
     db.session.flush()
 

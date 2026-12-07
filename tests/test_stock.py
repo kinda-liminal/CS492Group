@@ -3,15 +3,14 @@
 from decimal import Decimal
 
 import pytest
-from flask import app
 
 from bookstore.extensions import db
-from bookstore.models import Book, StockMovement, stock_movement
+from bookstore.models import Book, StockMovement
 from bookstore.services.stock import (
     BookNotFoundError,
     DuplicateSourceKeyError,
     InsufficientStockError,
-    adjust_stock
+    adjust_stock,
 )
 
 
@@ -51,7 +50,7 @@ def test_increase_stock(app):
                 StockMovement.source_key == "purchase-001"
             )
         )
-        assert movement.quantity_change == 5
+        assert movement.delta == 5
         assert movement.book_id == book_id
 
 
@@ -77,7 +76,7 @@ def test_decrease_stock(app):
                 StockMovement.source_key == "sale-001"
             )
         )
-        assert movement.quantity_change == -3
+        assert movement.delta == -3
         assert movement.book_id == book_id
 
 
@@ -143,7 +142,7 @@ def test_missing_book_is_rejected(app):
 
 
 @pytest.mark.parametrize(
-    "quantity_change, source_key",
+    "delta, source_key",
     [
         (0, "zero-001"),
         (1.5, "decimal-001"),
@@ -152,13 +151,15 @@ def test_missing_book_is_rejected(app):
         (5, "   "),
     ],
 )
-def test_invalid_stock_update_is_rejected(app, quantity_change, source_key):
+def test_invalid_stock_update_is_rejected(app, delta, source_key):
     """Zero changes, non-integer changes, and blank keys are rejected."""
     with app.app_context():
         with pytest.raises(ValueError):
-            adjust_stock(1, quantity_change, source_key)
+            adjust_stock(1, delta, source_key)
+
 
 def test_rollback(app):
+    """A rejected second book rolls back the first book's change too."""
     with app.app_context():
         book_one = make_book(title="Book one", quantity=10)
         book_two = make_book(title="Book two", quantity=2)

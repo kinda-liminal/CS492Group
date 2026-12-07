@@ -1,8 +1,8 @@
 """Add the stock movements table
 
-Revision ID: 37a3e7267b19
+Revision ID: 18594d9aca06
 Revises: a49787a0a0bd
-Create Date: 2026-12-04 00:59:05.335912
+Create Date: 2026-12-06 18:23:21.084266
 
 """
 from alembic import op
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
-revision = '37a3e7267b19'
+revision = '18594d9aca06'
 down_revision = 'a49787a0a0bd'
 branch_labels = None
 depends_on = None
@@ -21,7 +21,7 @@ def upgrade():
     op.create_table('stock_movements',
     sa.Column('movement_id', sa.Integer(), nullable=False),
     sa.Column('book_id', sa.Integer(), nullable=False),
-    sa.Column('quantity_change', sa.Integer(), nullable=False),
+    sa.Column('delta', sa.Integer(), nullable=False),
     sa.Column('source_key', sa.String(), nullable=False),
     sa.Column('created_at', sa.DateTime(), nullable=False),
     sa.ForeignKeyConstraint(['book_id'], ['books.book_id'], ),
