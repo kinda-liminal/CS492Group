@@ -1,7 +1,7 @@
 """Add the stock movements table
 
 Revision ID: 18594d9aca06
-Revises: a49787a0a0bd
+Revises: 8b0b76385c6b
 Create Date: 2026-12-06 18:23:21.084266
 
 """
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision = '18594d9aca06'
-down_revision = 'a49787a0a0bd'
+down_revision = '8b0b76385c6b'
 branch_labels = None
 depends_on = None
 
