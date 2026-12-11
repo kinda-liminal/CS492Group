@@ -285,3 +285,82 @@ def test_removed_book_cannot_be_edited(app, client):
     book_id = add_book(app, is_active=False)
     log_in_as(app, client, "Owner")
     assert client.get(f"/books/{book_id}/edit").status_code == 404
+
+@pytest.mark.parametrize("role_name", ["Owner", "Manager"])
+def test_owner_and_manager_can_update_low_stock_thresholds(app, client, role_name):
+    """Owner and Manager can update low stock thresholds."""
+    book_id = add_book(app)
+    log_in_as(app, client, role_name)
+
+    response = client.post(
+        f"/books/{book_id}/edit",
+        data=edit_form(low_stock_threshold="5"),
+    )
+
+    assert response.status_code == 302
+    with app.app_context():
+        book = db.session.get(Book, book_id)
+        assert book.low_stock_threshold == 5
+        assert book.version == 2
+
+def test_employee_cannot_update_low_stock_thresholds(app, client):
+    """Employee can update low stock thresholds."""
+    book_id = add_book(app)
+    log_in_as(app, client, "Employee")
+
+    response = client.post(
+        f"/books/{book_id}/edit",
+        data=edit_form(low_stock_threshold="5"),
+    )
+
+    assert response.status_code == 403
+    with app.app_context():
+        assert db.session.get(Book, book_id).low_stock_threshold == 1
+
+@pytest.mark.parametrize("threshold", ["-1", "1.5", "abc"])
+def test_invalid_low_stock_threshold_is_rejected(app, client, threshold):
+        """Invalid low stock threshold is rejected."""
+        book_id = add_book(app)
+        log_in_as(app, client, "Owner")
+
+        response = client.post(
+            f"/books/{book_id}/edit",
+            data=edit_form(low_stock_threshold=threshold),
+        )
+        assert response.status_code == 400
+        with app.app_context():
+            assert db.session.get(Book, book_id).low_stock_threshold == 1
+
+def test_dashboard_warns_when_stock_is_below_threshold(app, client):
+    """Dashboard warns when stock is below threshold."""
+    add_book(app, quantity=2, low_stock_threshold=5)
+    log_in_as(app, client, "Employee")
+
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert b"The Hobbit" in response.data
+    assert b"Only 2 in stock" in response.data
+    assert b"Low-stock threshold" in response.data
+
+def test_dashboard_does_not_warn_when_stock_meets_threshold(app, client):
+    """Dashboard warns when stock is above threshold."""
+    add_book(app, quantity=5, low_stock_threshold=5)
+    log_in_as(app, client, "Employee")
+
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert b"No low-stock warnings" in response.data
+    assert b"Only 5 in stock" not in response.data
+
+def test_dashboard_excludes_inactive_books_from_warnings(app, client):
+    """Dashboard warns when stock is above threshold."""
+    add_book(app, quantity=0, low_stock_threshold=5, is_active=False)
+    log_in_as(app, client, "Employee")
+
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert b"No low-stock warnings" in response.data
+    assert b"The Hobbit" not in response.data

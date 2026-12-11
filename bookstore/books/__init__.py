@@ -89,6 +89,22 @@ def check_quantity(form):
         return {"quantity": "Quantity can't be negative."}
     return {}
 
+def check_low_stock_threshold(form,default=1):
+    """Validate the low-stock threshold as a nonnegative whole number"""
+    value = form.get("low_stock_threshold", str(default))
+    try:
+        threshold = int(value)
+    except (TypeError, ValueError):
+        return None, {
+            "low_stock_threshold": "Low-stock threshold must be a whole number."
+        }
+
+    if threshold < 0:
+        return None, {
+            "low_stock_threshold": "Low-stock threshold cannot be negative."
+        }
+    return threshold, {}
+
 
 @bp.route("")
 @login_required
@@ -116,7 +132,12 @@ def create():
         return render_template("books/new.html", form={}, errors={})
 
     form = {name: request.form.get(name, "").strip() for name in request.form}
-    errors = {**check_book(form), **check_quantity(form)}
+    threshold, threshold_errors = check_low_stock_threshold(form)
+    errors = {
+        **check_book(form),
+        **check_quantity(form),
+        **threshold_errors,
+    }
     if errors:
         return render_template("books/new.html", form=form, errors=errors), 400
 
@@ -128,6 +149,7 @@ def create():
         condition=form["condition"],
         price=Decimal(form["price"]),
         quantity=int(form.get("quantity") or 0),
+        low_stock_threshold=threshold,
     )
     db.session.add(book)
     # Flush first so the book has an ID for its audit entry, then commit both together.
@@ -150,7 +172,10 @@ def edit(book_id):
     if form.get("version") != str(book.version):
         flash(CONFLICT_ERROR, "error")
         return render_template("books/edit.html", book=book, form=book, errors={}), 409
-    errors = check_book(form, book)
+    threshold, threshold_errors = check_low_stock_threshold(
+        form, default=book.low_stock_threshold
+    )
+    errors = {**check_book(form, book), **threshold_errors}
     if errors:
         return render_template("books/edit.html", book=book, form=form, errors=errors), 400
 
@@ -160,6 +185,7 @@ def edit(book_id):
     book.genre = form["genre"]
     book.condition = form["condition"]
     book.price = Decimal(form["price"])
+    book.low_stock_threshold = threshold
     record("edit book", book)
     db.session.commit()
     flash(f"Saved {book.title}.", "success")
