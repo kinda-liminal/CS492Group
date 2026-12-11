@@ -95,6 +95,24 @@ def check_quantity(form):
 def index():
     """The inventory list: every active book, sorted by title. Adds optional search filtering"""
     search = request.args.get("search", "").strip()
+    genre = request.args.get("genre", "").strip()
+    min_price = request.args.get("min_price", "").strip()
+    max_price = request.args.get("max_price", "").strip()
+    condition = request.args.get("condition", "").strip()
+    availability = request.args.get("availability", "").strip()
+# Exclude books that are not active (removed) from the list of genres and conditions for filtering.
+    genres = db.session.scalars(
+        db.select(Book.genre)
+        .where(Book.is_active)
+        .distinct()
+        .order_by(Book.genre)
+    ).all()
+    conditions = db.session.scalars(
+            db.select(Book.condition)
+            .where(Book.is_active)
+            .distinct()
+            .order_by(Book.condition)
+    ).all()
     query = db.select(Book).where(Book.is_active)
     if search:
         query = query.where(
@@ -102,10 +120,54 @@ def index():
             | Book.author.icontains(search, autoescape=True)
             | (Book.isbn == clean_isbn(search))
         )
+    if genre: 
+        query = query.where(Book.genre == genre)
+        
+    # Validate price inputs before applying either price restriction.
+    try:
+        minimum = Decimal(min_price) if min_price else None
+        maximum = Decimal(max_price) if max_price else None
+
+        if minimum is not None:
+            if not minimum.is_finite() or minimum < 0:
+                raise InvalidOperation
+
+        if maximum is not None:
+            if not maximum.is_finite() or maximum < 0:
+                raise InvalidOperation
+
+        if minimum is not None:
+            query = query.where(Book.price >= minimum)
+
+        if maximum is not None:
+            query = query.where(Book.price <= maximum)
+
+    except InvalidOperation:
+        flash("Enter a valid price range.", "error")
+    if condition:
+        query = query.where(Book.condition == condition)
+
+    if availability == "in_stock": 
+        query = query.where(Book.quantity > 0)
+    elif availability == "out_of_stock": 
+        query = query.where(Book.quantity == 0)
+
     query = query.order_by(Book.title)
     page = request.args.get("page", 1, type=int)
     pagination = db.paginate(query, page=page, per_page=25, error_out=False)
-    return render_template("books/index.html", books=pagination.items, pagination=pagination)
+    return render_template(
+        "books/index.html", 
+        books=pagination.items,
+        pagination=pagination, 
+        genres=genres, 
+        conditions=conditions, 
+        search=search, 
+        genre=genre, 
+        min_price=min_price, 
+        max_price=max_price, 
+        condition_filter=condition,
+        availability=availability,
+    )
 
 
 @bp.route("/new", methods=["GET", "POST"])
