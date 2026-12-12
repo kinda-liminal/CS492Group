@@ -20,10 +20,10 @@ def inventory(app, client):
              condition="Fair", price=Decimal("30.00"), quantity=2)
 
 
-def filter_page(client, **filters):
+def filter_page(client, expected_status=200,**filters):
     """Return inventory HTML for the supplied filter parameters."""
     response = client.get("/books", query_string=filters)
-    assert response.status_code == 200
+    assert response.status_code == expected_status
     return response.get_data(as_text=True)
 
 
@@ -68,7 +68,7 @@ def test_invalid_price(client, inventory, field, value):
     """Invalid prices show an error without applying either price restriction."""
     filters = {"min_price": "20", "max_price": "20"}
     filters[field] = value
-    page = filter_page(client, **filters)
+    page = filter_page(client, expected_status=400, **filters)
     assert "Enter a valid price range." in page
     for title in ("The Hobbit", "Dune", "Dracula"):
         assert title in page

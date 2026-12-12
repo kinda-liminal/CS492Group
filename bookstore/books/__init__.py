@@ -124,6 +124,8 @@ def index():
         query = query.where(Book.genre == genre)
         
     # Validate price inputs before applying either price restriction.
+    price_error = ""
+    status_code = 200
     try:
         minimum = Decimal(min_price) if min_price else None
         maximum = Decimal(max_price) if max_price else None
@@ -143,7 +145,8 @@ def index():
             query = query.where(Book.price <= maximum)
 
     except InvalidOperation:
-        flash("Enter a valid price range.", "error")
+        price_error = "Enter a valid price range."
+        status_code = 400
     if condition:
         query = query.where(Book.condition == condition)
 
@@ -165,9 +168,10 @@ def index():
         genre=genre, 
         min_price=min_price, 
         max_price=max_price, 
-        condition_filter=condition,
+        condition_filter=condition, 
+        price_error=price_error,
         availability=availability,
-    )
+    ), status_code
 
 
 @bp.route("/new", methods=["GET", "POST"])

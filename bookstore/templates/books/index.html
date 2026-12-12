@@ -18,7 +18,7 @@
     </label>
     <button type="submit">Search</button>
 
-    <details>
+    <details {% if price_error %}open{% endif %}>
       <summary>Filters</summary>
 
       <p>
@@ -60,6 +60,9 @@
           >
         </label>
       </p>
+      {% if price_error %}
+        <span class="field-error">{{ price_error }}</span>
+      {% endif %}
       <p>
         <label>
           Condition
