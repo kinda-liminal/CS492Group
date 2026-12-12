@@ -10,6 +10,7 @@
     <p><strong>Pacific Coast Book Store</strong></p>
     {% if g.staff %}
       <p><a href="{{ url_for('books.index') }}">Inventory</a></p>
+      <p><a href="{{ url_for('checkout.index') }}">Checkout</a></p>
       {% if g.staff.role.name == "Owner" %}
         <p><a href="{{ url_for('staff.index') }}">Staff accounts</a></p>
       {% endif %}
