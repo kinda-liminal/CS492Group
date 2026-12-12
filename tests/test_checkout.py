@@ -74,6 +74,19 @@ def test_adding_a_book_again_raises_its_quantity(app, client):
     assert "Total: $31.93" in page
 
 
+def test_checkout_rejects_more_copies_than_available(app, client):
+    """checkout rejects more copies than available."""
+    log_in_as(app, client, "Employee")
+    add_book(app, quantity=3)
+    add_by_isbn(client, "9780547928227")
+    add_by_isbn(client, "9780547928227")
+    add_by_isbn(client, "9780547928227")
+    response = add_by_isbn(client, isbn="9780547928227")
+    assert response.status_code == 400
+    assert "Not enough stock." in response.get_data(as_text=True)
+    assert "Quantity" in checkout_page(client)
+    assert "Subtotal: $44.97" in checkout_page(client)
+
 def test_totals_for_two_books(app, client):
     """The subtotal adds every line, and the tax is rounded to the cent."""
     log_in_as(app, client, "Employee")
