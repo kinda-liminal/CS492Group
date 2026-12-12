@@ -22,3 +22,7 @@
   <label>Price <input type="number" name="price" value="{{ form.price }}" step="0.01" min="0" required></label>
   {% if errors.price %}<span class="field-error">{{ errors.price }}</span>{% endif %}
 </p>
+<p>
+  <label>Low Stock Threshold <input type="number" name="low_stock_threshold" value="{{form.low_stock_threshold|default(1, true)}}" min = "0" step="1" required></label>
+  {% if errors.low_stock_threshold %}<span class = "field-error">{{ errors.low_stock_threshold}}</span>{% endif %}
+</p>

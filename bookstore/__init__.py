@@ -8,6 +8,7 @@ from flask import Flask
 from . import models  # noqa: F401  Loads the tables, so migrations can see them.
 from .auth import bp as auth_bp
 from .books import bp as books_bp
+from .checkout import bp as checkout_bp
 from .extensions import db, migrate
 from .main import bp as main_bp
 from .staff import bp as staff_bp
@@ -32,6 +33,7 @@ def create_app(config_overrides=None, instance_path=None):
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(books_bp)
+    app.register_blueprint(checkout_bp)
     app.register_blueprint(main_bp)
     app.register_blueprint(staff_bp)
     return app

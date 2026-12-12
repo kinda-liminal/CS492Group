@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Checkout - Pacific Coast Book Store{% endblock %}
+{% block content %}
+  <h1>Checkout</h1>
+
+  <form method="post" action="{{ url_for('checkout.add') }}" novalidate>
+    <p>
+      <label>ISBN <input type="text" name="isbn" value="{{ isbn }}" autofocus></label>
+      <button type="submit">Add</button>
+      {% if errors.isbn %}<span class="field-error">{{ errors.isbn }}</span>{% endif %}
+    </p>
+  </form>
+
+  <form method="get" action="{{ url_for('checkout.index') }}">
+    <p>
+      <label>Search <input type="search" name="search" value="{{ search }}" placeholder="Title, author, or ISBN"></label>
+      <button type="submit">Search</button>
+    </p>
+  </form>
+
+  {% if search %}
+    {% if results %}
+      <table>
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Author</th>
+            <th>Price</th>
+            <th>Add</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for book in results %}
+            <tr>
+              <td>{{ book.title }}</td>
+              <td>{{ book.author }}</td>
+              <td>${{ "%.2f"|format(book.price) }}</td>
+              <td>
+                <form method="post" action="{{ url_for('checkout.add') }}">
+                  <input type="hidden" name="book_id" value="{{ book.book_id }}">
+                  <button type="submit">Add</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p>No Results.</p>
+    {% endif %}
+  {% endif %}
+
+  <h2>Current sale</h2>
+  {% if lines %}
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Price</th>
+          <th>Quantity</th>
+          <th>Line total</th>
+          <th>Remove</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for line in lines %}
+          <tr>
+            <td>{{ line.book.title }}</td>
+            <td>${{ "%.2f"|format(line.book.price) }}</td>
+            <td>{{ line.quantity }}</td>
+            <td>${{ "%.2f"|format(line.line_total) }}</td>
+            <td>
+              <form method="post" action="{{ url_for('checkout.remove') }}">
+                <input type="hidden" name="book_id" value="{{ line.book.book_id }}">
+                <button type="submit">Remove</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p>Subtotal: ${{ "%.2f"|format(subtotal) }}</p>
+    <p>Sales tax ({{ "%.1f"|format(tax_percent) }}%): ${{ "%.2f"|format(tax) }}</p>
+    <p><strong>Total: ${{ "%.2f"|format(total) }}</strong></p>
+    <form method="post" action="{{ url_for('checkout.new_sale') }}">
+      <p><button type="submit">Start a new sale</button></p>
+    </form>
+  {% else %}
+    <p>No books in this sale yet.</p>
+  {% endif %}
+{% endblock %}

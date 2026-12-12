@@ -3,4 +3,20 @@
 {% block content %}
   <h1>Bookstore Management System</h1>
   <p>Welcome to the staff portal.</p>
+
+  <h2>Low Stock Warnings</h2>
+
+  {% if low_stock_books %}
+    <ul>
+      {% for book in low_stock_books %}
+        <li>
+          <strong>{{ book.title }}</strong> —
+          Only {{ book.quantity }} in stock.
+          Low-stock threshold: {{ book.low_stock_threshold }}.
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>No low-stock warnings. Inventory levels are currently above their thresholds.</p>
+  {% endif %}
 {% endblock %}
