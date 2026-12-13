@@ -81,6 +81,12 @@
     <p>Subtotal: ${{ "%.2f"|format(subtotal) }}</p>
     <p>Sales tax ({{ "%.1f"|format(tax_percent) }}%): ${{ "%.2f"|format(tax) }}</p>
     <p><strong>Total: ${{ "%.2f"|format(total) }}</strong></p>
+    <form method="post" action="{{ url_for('checkout.complete') }}">
+      <p>
+        <button type="submit">Complete sale</button>
+        {% if errors.sale %}<span class="field-error">{{ errors.sale }}</span>{% endif %}
+      </p>
+    </form>
     <form method="post" action="{{ url_for('checkout.new_sale') }}">
       <p><button type="submit">Start a new sale</button></p>
     </form>

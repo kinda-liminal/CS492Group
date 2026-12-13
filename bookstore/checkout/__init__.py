@@ -1,12 +1,13 @@
-"""The checkout screen. Staff add books to a sale by ISBN or by search, and the screen shows the totals."""
+"""The checkout screen. Staff add books to a sale by ISBN or by search, see the totals, and complete the sale."""
 from decimal import ROUND_HALF_UP, Decimal
 
-from flask import Blueprint, abort, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, session, url_for
 
 from ..auth.permissions import login_required
 from ..books import clean_isbn
 from ..extensions import db
-from ..models import Book
+from ..models import AuditLogEntry, Book, Sale, SaleItem
+from ..services.stock import InsufficientStockError, adjust_stock
 
 bp = Blueprint("checkout", __name__, url_prefix="/checkout")
 
@@ -134,4 +135,56 @@ def remove():
 def new_sale():
     """Start a new sale with no books in it."""
     session.pop("cart", None)
+    return redirect(url_for("checkout.index"))
+
+
+@bp.route("/complete", methods=["POST"])
+@login_required
+def complete():
+    """Save the sale and its books, lower the stock, and write the audit log entry, all in one transaction."""
+    lines = cart_lines(get_cart())
+    if not lines:
+        return show_checkout(status=400)
+
+    subtotal, tax, total = sale_totals(lines)
+    sale = Sale(
+        staff_id=g.staff.staff_id,
+        channel="IN_STORE",
+        # The screen has no payment choice yet, so every sale saves as cash.
+        payment_method="CASH",
+        subtotal=subtotal,
+        tax=tax,
+        total=total,
+    )
+    db.session.add(sale)
+    # Flush first so the sale has an ID for its books, its source keys, and its audit entry.
+    db.session.flush()
+    try:
+        for line in lines:
+            book = line["book"]
+            db.session.add(SaleItem(
+                sale_id=sale.sale_id,
+                book_id=book.book_id,
+                quantity=line["quantity"],
+                unit_price=book.price,
+            ))
+            # Each stock movement needs its own source key, so the key is the sale ID with the book ID.
+            adjust_stock(book.book_id, -line["quantity"], f"sale-{sale.sale_id}-book-{book.book_id}")
+    except InsufficientStockError:
+        # A sale saves with all of its books or not at all.
+        db.session.rollback()
+        return show_checkout(
+            errors={"sale": f"Not enough stock for {book.title}. The sale was not saved."},
+            status=400,
+        )
+    db.session.add(AuditLogEntry(
+        staff_id=g.staff.staff_id,
+        action="complete sale",
+        entity_type="sale",
+        entity_id=sale.sale_id,
+    ))
+    db.session.commit()
+
+    session.pop("cart", None)
+    flash(f"Completed sale {sale.sale_id}.", "success")
     return redirect(url_for("checkout.index"))
