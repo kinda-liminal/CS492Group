@@ -1,4 +1,4 @@
-"""The checkout screen. Staff add books to a sale by ISBN or by search, see the totals, and complete the sale."""
+"""The checkout screen. Staff add books to a sale, see the totals, complete the sale, and print the receipt."""
 from decimal import ROUND_HALF_UP, Decimal
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, session, url_for
@@ -16,6 +16,8 @@ SALES_TAX_RATE = Decimal("0.065")
 CENT = Decimal("0.01")
 SEARCH_LIMIT = 25
 ISBN_ERROR = "No book in the inventory has that ISBN."
+# Card payments go through the card terminal, so the system saves only the method and never a card number.
+PAYMENT_METHODS = ("CASH", "CARD")
 
 
 def get_cart():
@@ -141,17 +143,19 @@ def new_sale():
 @bp.route("/complete", methods=["POST"])
 @login_required
 def complete():
-    """Save the sale and its books, lower the stock, and write the audit log entry, all in one transaction."""
+    """Save the sale with its payment method, lower the stock, and write the audit log, all in one transaction."""
     lines = cart_lines(get_cart())
     if not lines:
         return show_checkout(status=400)
+    payment_method = request.form.get("payment_method")
+    if payment_method not in PAYMENT_METHODS:
+        return show_checkout(errors={"sale": "Select cash or card."}, status=400)
 
     subtotal, tax, total = sale_totals(lines)
     sale = Sale(
         staff_id=g.staff.staff_id,
         channel="IN_STORE",
-        # The screen has no payment choice yet, so every sale saves as cash.
-        payment_method="CASH",
+        payment_method=payment_method,
         subtotal=subtotal,
         tax=tax,
         total=total,
@@ -187,4 +191,12 @@ def complete():
 
     session.pop("cart", None)
     flash(f"Completed sale {sale.sale_id}.", "success")
-    return redirect(url_for("checkout.index"))
+    return redirect(url_for("checkout.receipt", sale_id=sale.sale_id))
+
+
+@bp.route("/receipt/<int:sale_id>")
+@login_required
+def receipt(sale_id):
+    """The printable receipt for one saved sale."""
+    sale = db.get_or_404(Sale, sale_id)
+    return render_template("checkout/receipt.html", sale=sale, tax_percent=SALES_TAX_RATE * 100)

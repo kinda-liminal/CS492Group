@@ -83,7 +83,8 @@
     <p><strong>Total: ${{ "%.2f"|format(total) }}</strong></p>
     <form method="post" action="{{ url_for('checkout.complete') }}">
       <p>
-        <button type="submit">Complete sale</button>
+        <button type="submit" name="payment_method" value="CASH">Pay with cash</button>
+        <button type="submit" name="payment_method" value="CARD">Pay with card</button>
         {% if errors.sale %}<span class="field-error">{{ errors.sale }}</span>{% endif %}
       </p>
     </form>

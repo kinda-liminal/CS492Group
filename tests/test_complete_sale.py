@@ -1,5 +1,7 @@
-"""Tests for completing a sale at checkout: the saved sale, the stock change, and the audit log."""
+"""Tests for completing a sale: the saved sale, the stock change, the payment method, and the receipt."""
 from decimal import Decimal
+
+import pytest
 
 from bookstore.extensions import db
 from bookstore.models import AuditLogEntry, Book, Sale, StaffAccount, StockMovement
@@ -9,9 +11,9 @@ from test_checkout import add_by_isbn, checkout_page
 DUNE = {"title": "Dune", "author": "Frank Herbert", "isbn": "9780441172719", "price": Decimal("9.50")}
 
 
-def complete_sale(client):
-    """Select the Complete sale button."""
-    return client.post("/checkout/complete")
+def complete_sale(client, payment_method="CASH"):
+    """Select Pay with cash or Pay with card."""
+    return client.post("/checkout/complete", data={"payment_method": payment_method})
 
 
 def test_complete_sale_needs_a_login(client):
@@ -27,7 +29,7 @@ def test_complete_sale_saves_the_sale_and_its_books(app, client):
     book_id = add_book(app)
     add_by_isbn(client, "9780547928227")
     add_by_isbn(client, "9780547928227")
-    assert "Complete sale" in checkout_page(client)
+    assert "Pay with cash" in checkout_page(client)
     assert complete_sale(client).status_code == 302
     with app.app_context():
         sale = db.session.scalars(db.select(Sale)).one()
@@ -72,13 +74,14 @@ def test_complete_sale_writes_the_audit_log(app, client):
 
 
 def test_complete_sale_shows_a_message_and_empties_the_sale(app, client):
-    """After a sale is completed, the screen says so and is ready for the next sale."""
+    """After a sale is completed, the receipt opens with a message, and checkout is ready for the next sale."""
     log_in_as(app, client, "Employee")
     add_book(app)
     add_by_isbn(client, "9780547928227")
-    page = client.post("/checkout/complete", follow_redirects=True).get_data(as_text=True)
-    assert "Completed sale 1." in page
-    assert "No books in this sale yet." in page
+    response = complete_sale(client)
+    assert "/checkout/receipt/1" in response.headers["Location"]
+    assert "Completed sale 1." in client.get(response.headers["Location"]).get_data(as_text=True)
+    assert "No books in this sale yet." in checkout_page(client)
 
 
 def test_complete_sale_saves_nothing_when_the_stock_is_short(app, client):
@@ -109,3 +112,77 @@ def test_complete_sale_with_no_books_is_rejected(app, client):
     assert "No books in this sale yet." in response.get_data(as_text=True)
     with app.app_context():
         assert db.session.scalars(db.select(Sale)).all() == []
+
+
+@pytest.mark.parametrize("payment_method", ["CASH", "CARD"])
+def test_complete_sale_saves_only_the_payment_method(app, client, payment_method):
+    """The sale saves cash or card. The sales table has no place for a card number."""
+    log_in_as(app, client, "Employee")
+    add_book(app)
+    add_by_isbn(client, "9780547928227")
+    client.post("/checkout/complete", data={"payment_method": payment_method, "card_number": "4111111111111111"})
+    with app.app_context():
+        assert db.session.scalars(db.select(Sale)).one().payment_method == payment_method
+        assert "card_number" not in Sale.__table__.columns
+
+
+@pytest.mark.parametrize("payment_method", [None, "", "CHECK", "ONLINE"])
+def test_complete_sale_without_cash_or_card_is_rejected(app, client, payment_method):
+    """A sale with no payment method, or one that is not cash or card, returns a 400 and is not saved."""
+    log_in_as(app, client, "Employee")
+    add_book(app)
+    add_by_isbn(client, "9780547928227")
+    response = complete_sale(client, payment_method)
+    assert response.status_code == 400
+    assert "Select cash or card." in response.get_data(as_text=True)
+    with app.app_context():
+        assert db.session.scalars(db.select(Sale)).all() == []
+
+
+def test_receipt_shows_the_sale(app, client):
+    """The receipt has the store name, sale ID, date and time, each book, the totals, and the payment method."""
+    log_in_as(app, client, "Employee")
+    add_book(app)
+    add_book(app, **DUNE)
+    add_by_isbn(client, "9780547928227")
+    add_by_isbn(client, "9780547928227")
+    add_by_isbn(client, "9780441172719")
+    complete_sale(client, "CARD")
+    with app.app_context():
+        sale_time = db.session.scalars(db.select(Sale)).one().sale_datetime.strftime("%Y-%m-%d %H:%M")
+    page = client.get("/checkout/receipt/1").get_data(as_text=True)
+    for text in (
+        "Pacific Coast Book Store", "Sale ID: 1", f"Date and time: {sale_time} UTC",
+        "<td>The Hobbit</td>", "<td>2</td>", "<td>$14.99</td>", "<td>$29.98</td>",
+        "<td>Dune</td>", "<td>1</td>", "<td>$9.50</td>",
+        "Subtotal: $39.48", "Sales tax (6.5%): $2.57", "Total: $42.05",
+        "Payment method: Card", "Print receipt",
+    ):
+        assert text in page
+
+
+def test_receipt_keeps_the_price_from_the_time_of_the_sale(app, client):
+    """A later price change on the book does not change the receipt."""
+    log_in_as(app, client, "Employee")
+    book_id = add_book(app)
+    add_by_isbn(client, "9780547928227")
+    complete_sale(client)
+    with app.app_context():
+        db.session.get(Book, book_id).price = Decimal("20.00")
+        db.session.commit()
+    page = client.get("/checkout/receipt/1").get_data(as_text=True)
+    assert "<td>$14.99</td>" in page
+    assert "$20.00" not in page
+
+
+def test_receipt_for_an_unknown_sale_is_not_found(app, client):
+    """A sale ID that does not exist gives a 404."""
+    log_in_as(app, client, "Employee")
+    assert client.get("/checkout/receipt/999").status_code == 404
+
+
+def test_receipt_needs_a_login(client):
+    """Someone who is not logged in goes to the login page."""
+    response = client.get("/checkout/receipt/1")
+    assert response.status_code == 302
+    assert "/login" in response.headers["Location"]
