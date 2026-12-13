@@ -1,0 +1,127 @@
+/* The look of every page: a typed library card. Cream paper, brown-black ink, green links, red errors. */
+:root {
+  --paper: #f5f0e1;
+  --ink: #2b2520;
+  --link: #1f6b3a;
+  --error: #a61b1b;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Courier Prime", "Courier New", monospace;
+  font-size: 17px;
+  line-height: 1.6;
+  max-width: 70rem;
+  margin: 3rem auto;
+  padding: 0 2rem;
+}
+
+h1, h2 { font-weight: 700; margin: 1.5rem 0 0.5rem; }
+h1 { font-size: 1.6rem; }
+h2 { font-size: 1.1rem; }
+
+a { color: var(--link); text-decoration: underline; }
+
+/* The top of each page is one row with a line under it. */
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 3ch;
+  border-bottom: 1px solid var(--ink);
+}
+header p { margin: 0.5rem 0; }
+header form { margin-left: auto; }
+
+/* Buttons are typed words in brackets, with no box. */
+button, summary {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+button::before { content: "[ "; }
+button::after { content: " ]"; }
+button:hover, summary:hover { color: var(--link); }
+button:focus-visible, summary:focus-visible, a:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
+
+/* Fields are blanks on the page: no box, only a line under the text. */
+input, select {
+  font: inherit;
+  color: inherit;
+  max-width: 100%;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--ink);
+  border-radius: 0;
+  padding: 0 0.5ch;
+}
+input::placeholder { color: var(--ink); opacity: 0.55; }
+input:focus-visible, select:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
+option { background: var(--paper); color: var(--ink); }
+
+table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+th, td { text-align: left; padding: 0.25rem 1.5rem 0.25rem 0; vertical-align: baseline; }
+thead tr { border-bottom: 1px solid var(--ink); }
+td form { display: inline; }
+
+/* The search row. Filter and Sort open under it, on a backdrop that covers the results. */
+main { overflow-x: clip; }
+.search-row {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 2ch;
+  margin: 1.5rem 0;
+}
+details { position: relative; }
+summary { display: inline-block; list-style: none; white-space: nowrap; user-select: none; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "[ "; }
+summary::after { content: " \25BE ]"; }
+
+/* The menu: labels in one column, blanks in the next, centered under its button. */
+.options {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: max-content max-content;
+  align-items: baseline;
+  gap: 0.5rem 2ch;
+  padding: 0.75rem 1ch 1.5rem;
+}
+.options label { display: contents; }
+.options .field-error { grid-column: 1 / -1; }
+/* The backdrop runs the full width of the page and ends with a line. */
+.options::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -100vmax;
+  right: -100vmax;
+  z-index: -1;
+  background: var(--paper);
+  border-bottom: 1px solid var(--ink);
+}
+
+/* Errors are red and smaller. Each one is text, so it does not depend on the color. */
+.field-error, .flash-error { color: var(--error); font-size: 14px; }
+.flash { border-left: 3px solid var(--ink); padding-left: 1ch; }
+.flash-error { border-left-color: var(--error); }
+
+.pagination { display: flex; gap: 1.5ch; margin: 1rem 0; }
+
+/* A printed receipt is only the receipt: no menu, no buttons, no links. */
+@media print {
+  body { background: none; margin: 0; }
+  header, button, main a, .flash { display: none; }
+}

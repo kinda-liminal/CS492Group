@@ -23,6 +23,9 @@ CONFLICT_ERROR = (
     "The page now shows the saved book, so make your change again."
 )
 
+# The inventory list can be sorted by these columns. Any other value sorts by title.
+SORT_COLUMNS = {"title": Book.title, "author": Book.author, "price": Book.price}
+
 
 def record(action, book):
     """Write one book change to the audit log."""
@@ -109,13 +112,15 @@ def check_low_stock_threshold(form,default=1):
 @bp.route("")
 @login_required
 def index():
-    """The inventory list: every active book, sorted by title. Adds optional search filtering"""
+    """The inventory list: every active book, with optional search, filters, and sorting."""
     search = request.args.get("search", "").strip()
     genre = request.args.get("genre", "").strip()
     min_price = request.args.get("min_price", "").strip()
     max_price = request.args.get("max_price", "").strip()
     condition = request.args.get("condition", "").strip()
     availability = request.args.get("availability", "").strip()
+    sort = request.args.get("sort", "title")
+    order = request.args.get("order", "asc")
 # Exclude books that are not active (removed) from the list of genres and conditions for filtering.
     genres = db.session.scalars(
         db.select(Book.genre)
@@ -136,9 +141,9 @@ def index():
             | Book.author.icontains(search, autoescape=True)
             | (Book.isbn == clean_isbn(search))
         )
-    if genre: 
+    if genre:
         query = query.where(Book.genre == genre)
-        
+
     # Validate price inputs before applying either price restriction.
     price_error = ""
     status_code = 200
@@ -166,27 +171,31 @@ def index():
     if condition:
         query = query.where(Book.condition == condition)
 
-    if availability == "in_stock": 
+    if availability == "in_stock":
         query = query.where(Book.quantity > 0)
-    elif availability == "out_of_stock": 
+    elif availability == "out_of_stock":
         query = query.where(Book.quantity == 0)
 
-    query = query.order_by(Book.title)
+    column = SORT_COLUMNS.get(sort, Book.title)
+    # The book ID breaks ties, so books with the same value keep one order from page to page.
+    query = query.order_by(column.desc() if order == "desc" else column, Book.book_id)
     page = request.args.get("page", 1, type=int)
     pagination = db.paginate(query, page=page, per_page=25, error_out=False)
     return render_template(
-        "books/index.html", 
+        "books/index.html",
         books=pagination.items,
-        pagination=pagination, 
-        genres=genres, 
-        conditions=conditions, 
-        search=search, 
-        genre=genre, 
-        min_price=min_price, 
-        max_price=max_price, 
-        condition_filter=condition, 
+        pagination=pagination,
+        genres=genres,
+        conditions=conditions,
+        search=search,
+        genre=genre,
+        min_price=min_price,
+        max_price=max_price,
+        condition_filter=condition,
         price_error=price_error,
         availability=availability,
+        sort=sort,
+        order=order,
     ), status_code
 
 

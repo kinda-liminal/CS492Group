@@ -6,95 +6,75 @@
   {% if can_manage %}
     <p><a href="{{ url_for('books.create') }}">Add a book</a></p>
   {% endif %}
-  <form method="GET">
-    <label>
-      Search
-      <input
-          type="search"
-          name="search"
-          placeholder="Search title, author, or ISBN"
-          value="{{ request.args.get("search", "") }}"
-        >
-    </label>
-    <button type="submit">Search</button>
+  <form method="get" class="search-row">
+    <input type="search" name="search" size="24" placeholder="Title, author, or ISBN"
+           aria-label="Title, author, or ISBN" value="{{ search }}">
 
-    <details {% if price_error %}open{% endif %}>
-      <summary>Filters</summary>
-
-      <p>
+    <details name="search-options" {% if price_error %}open{% endif %}>
+      <summary>Filter</summary>
+      <div class="options">
         <label>
           Genre
           <select name="genre">
             <option value="">All genres</option>
-            {% for genre in genres %}
-              <option value="{{ genre }}"
-                {% if request.args.get("genre") == genre %}selected{% endif %}>
-                {{ genre }}
-              </option>
+            {% for option in genres %}
+              <option value="{{ option }}" {% if option == genre %}selected{% endif %}>{{ option }}</option>
             {% endfor %}
           </select>
         </label>
-      </p>
-      <p>
         <label>
           Minimum price ($)
-          <input
-            type="number"
-            name="min_price"
-            min="0"
-            step="0.01"
-            value="{{ request.args.get('min_price', '') }}"
-          >
+          <input type="number" name="min_price" min="0" step="0.01" size="8" value="{{ min_price }}">
         </label>
-      </p>
-
-      <p>
         <label>
           Maximum price ($)
-          <input
-            type="number"
-            name="max_price"
-            min="0"
-            step="0.01"
-            value="{{ request.args.get('max_price', '') }}"
-          >
+          <input type="number" name="max_price" min="0" step="0.01" size="8" value="{{ max_price }}">
         </label>
-      </p>
-      {% if price_error %}
-        <span class="field-error">{{ price_error }}</span>
-      {% endif %}
-      <p>
+        {% if price_error %}<span class="field-error">{{ price_error }}</span>{% endif %}
         <label>
           Condition
           <select name="condition">
             <option value="">All conditions</option>
-            {% for condition in conditions %}
-              <option value="{{ condition }}"
-                {% if request.args.get("condition") == condition %}selected{% endif %}>
-                {{ condition }}
-              </option>
+            {% for option in conditions %}
+              <option value="{{ option }}" {% if option == condition_filter %}selected{% endif %}>{{ option }}</option>
             {% endfor %}
           </select>
         </label>
-      </p>
-      <p>
         <label>
           Availability
           <select name="availability">
             <option value="">All books</option>
-            <option value="in_stock"
-              {% if request.args.get("availability") == "in_stock" %}selected{% endif %}>
-              In stock
-            </option>
-            <option value="out_of_stock"
-              {% if request.args.get("availability") == "out_of_stock" %}selected{% endif %}>
+            <option value="in_stock" {% if availability == "in_stock" %}selected{% endif %}>In stock</option>
+            <option value="out_of_stock" {% if availability == "out_of_stock" %}selected{% endif %}>
               Out of stock
             </option>
           </select>
         </label>
-      </p>
+      </div>
     </details>
 
+    <details name="search-options">
+      <summary>Sort</summary>
+      <div class="options">
+        <label>
+          Sort by
+          <select name="sort">
+            <option value="title" {% if sort == "title" %}selected{% endif %}>Title</option>
+            <option value="author" {% if sort == "author" %}selected{% endif %}>Author</option>
+            <option value="price" {% if sort == "price" %}selected{% endif %}>Price</option>
+          </select>
+        </label>
+        <label>
+          Order
+          <select name="order">
+            <option value="asc" {% if order != "desc" %}selected{% endif %}>Ascending</option>
+            <option value="desc" {% if order == "desc" %}selected{% endif %}>Descending</option>
+          </select>
+        </label>
+      </div>
+    </details>
+
+    <button type="submit">Search</button>
     <a href="{{ url_for('books.index') }}">Clear</a>
   </form>
   {% if books %}
@@ -137,7 +117,9 @@
       "min_price": min_price,
       "max_price": max_price,
       "condition": condition_filter,
-      "availability": availability
+      "availability": availability,
+      "sort": sort,
+      "order": order
     } %}
     {% if pagination.pages > 1 %}
       <div class="pagination">
