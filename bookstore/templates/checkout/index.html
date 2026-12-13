@@ -2,7 +2,6 @@
 {% block title %}Checkout - Pacific Coast Book Store{% endblock %}
 {% block content %}
   <h1>Checkout</h1>
-
   <form method="post" action="{{ url_for('checkout.add') }}" novalidate>
     <p>
       <label>ISBN <input type="text" name="isbn" value="{{ isbn }}" autofocus></label>

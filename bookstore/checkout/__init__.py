@@ -98,6 +98,7 @@ def index():
 @login_required
 def add():
     """Add a book by its ISBN, or by the book ID from a search result."""
+    isbn = ""
     if "book_id" in request.form:
         book = db.session.get(Book, request.form.get("book_id", type=int) or 0)
         if book is None or not book.is_active:
@@ -109,6 +110,11 @@ def add():
         book = db.session.scalar(db.select(Book).where(Book.is_active, Book.isbn == clean_isbn(isbn)))
         if book is None:
             return show_checkout(errors={"isbn": ISBN_ERROR}, isbn=isbn, status=400)
+    cart = get_cart()
+    requested_quantity = cart.get(str(book.book_id), 0) +1
+
+    if requested_quantity > book.quantity:
+        return show_checkout(errors={"isbn":f"Not enough stock. Only {book.quantity} copies of {book.title} are available"}, isbn=isbn, status=400)
     add_to_cart(book)
     return redirect(url_for("checkout.index"))
 
