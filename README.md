@@ -64,7 +64,8 @@ flask db upgrade
 
 | Action | Owner | Manager | Employee |
 | --- | --- | --- | --- |
-| See the inventory | Yes | Yes | Yes |
+| See, search, filter, and sort the inventory | Yes | Yes | Yes |
+| Make a sale and print the receipt | Yes | Yes | Yes |
 | Add, edit, and remove books | Yes | Yes | No |
 | Manage staff accounts | Yes | No | No |
 
@@ -86,19 +87,54 @@ Select **Staff accounts** at the top of the page. On this page, the Owner can:
 
 ### Inventory
 
-Select **Inventory** at the top of the page to see every book in the store.
+Select **Inventory** at the top of the page to see every book in the store. The list shows 25 books on a page.
+Use the page links under the list to see the rest.
 
+- **Search:** Type part of a title or an author's name, or a full ISBN, and select **Search**.
+- **Filter:** Select **Filter** to open the menu. You can pick a genre, a minimum and a maximum price, a
+  condition, and whether the book is in stock. Then select **Search**. If a price is not a valid number,
+  the error shows in the menu and the list is not filtered by price.
+- **Sort:** Select **Sort** to open the menu. You can sort by title, author, or price, in ascending or
+  descending order. Then select **Search**. The list sorts by title when you do not pick one.
+- **Clear:** Select **Clear** to take off the search, the filters, and the sort.
 - **Add a book:** Select **Add a book**, fill in the boxes, and select **Add book**. The ISBN is optional,
   because many books from before 1970 have none. If you enter one, it must be a valid ISBN-10 or ISBN-13,
-  with or without hyphens. If a box has a mistake, the error shows next to that box and the book is not saved.
+  with or without hyphens. The low stock threshold must be a whole number that is 0 or more. If a box has a
+  mistake, the error shows next to that box and the book is not saved.
 - **Edit a book:** Select **Edit** next to the book, make the change, and select **Save changes**. You cannot
   change the quantity here. If another person saved the same book after you opened it, the app does not save
   your change and asks you to make it again.
 - **Remove a book:** Select **Remove** next to the book, then select **Yes, remove it**. A removed book no
   longer shows in the inventory.
 
-The app records each login failure that locks an account, each denied page, and each change to a book or a
-staff account in the audit log.
+### Checkout
+
+Select **Checkout** at the top of the page to make an in-store sale.
+
+1. Add each book to the sale. There are two ways:
+   - Type the book's ISBN and select **Add**.
+   - Type part of a title or an author's name in the search box and select **Search**. Then select **Add**
+     next to the book. The search shows up to 25 books.
+
+   To sell more than one copy of a book, add it again. If the store does not have enough copies, the app
+   shows an error and does not add the book.
+2. Check the sale. The page shows each book with its price, its quantity, and its line total. Under the list
+   are the subtotal, the sales tax (6.5%), and the total. Select **Remove** next to a book to take it out of
+   the sale. Select **Start a new sale** to empty the sale.
+3. Take the payment, then select **Pay with cash** or **Pay with card**. Card payments go through the card
+   terminal. The app saves only the payment method and never a card number.
+4. The app saves the sale, lowers the quantity of each book, and shows the receipt. If a book no longer has
+   enough copies, the app shows an error and saves no part of the sale.
+5. Select **Print receipt** to print it. The receipt shows the store name, the sale ID, the date and time in
+   UTC, each book with its quantity and price, the subtotal, the sales tax, the total, and the payment
+   method. Select **Start a new sale** for the next customer.
+
+The receipt keeps the price each book sold for, even if the book's price changes later.
+
+### Audit log
+
+The app records each login failure that locks an account, each denied page, each change to a book or a
+staff account, and each completed sale in the audit log.
 
 ## Database
 
@@ -118,6 +154,8 @@ staff account in the audit log.
 | --- | --- |
 | `bookstore/` | The app code |
 | `bookstore/models/` | The database tables |
+| `bookstore/services/` | The stock update function that every quantity change goes through |
+| `bookstore/static/` | The style sheet |
 | `bookstore/templates/` | The HTML pages |
 | `migrations/` | The database changes |
 | `tests/` | The tests |
