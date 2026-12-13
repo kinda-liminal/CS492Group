@@ -87,6 +87,24 @@ def test_checkout_rejects_more_copies_than_available(app, client):
     assert "Quantity" in checkout_page(client)
     assert "Subtotal: $44.97" in checkout_page(client)
 
+
+def test_search_result_add_rejects_insufficient_stock(app, client):
+    """Adding from search results shows an error when stock is insufficient."""
+    log_in_as(app, client, "Employee")
+    book_id = add_book(app, quantity=1)
+
+    assert "The Hobbit" in checkout_page(client, search="hobbit")
+
+    assert client.post("/checkout/add", data={"book_id": book_id}).status_code == 302
+
+    response = client.post("/checkout/add", data={"book_id": book_id})
+
+    assert response.status_code == 400
+    assert "Not enough stock" in response.get_data(as_text=True)
+    assert "errors" not in response.get_data(as_text=True)
+    assert "Quantity" in response.get_data(as_text=True)
+
+
 def test_totals_for_two_books(app, client):
     """The subtotal adds every line, and the tax is rounded to the cent."""
     log_in_as(app, client, "Employee")
