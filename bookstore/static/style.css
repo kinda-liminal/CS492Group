@@ -69,7 +69,8 @@ thead tr { border-bottom: 1px solid var(--ink); }
 td form { display: inline; }
 
 /* The search row. Filter and Sort open under it, on a backdrop that covers the results. */
-main { overflow-x: clip; }
+/* The clip edge sits 4px outside the content, so a focus outline at the edge is not cut off. */
+main { overflow-x: clip; margin-inline: -4px; padding-inline: 4px; }
 .search-row {
   position: relative;
   display: flex;
