@@ -58,7 +58,7 @@
       <div class="options">
         <label>
           Sort by
-          <select name="sort">
+          <select name="sort" onchange="this.form.submit()">
             <option value="title" {% if sort == "title" %}selected{% endif %}>Title</option>
             <option value="author" {% if sort == "author" %}selected{% endif %}>Author</option>
             <option value="price" {% if sort == "price" %}selected{% endif %}>Price</option>
@@ -66,7 +66,7 @@
         </label>
         <label>
           Order
-          <select name="order">
+          <select name="order" onchange="this.form.submit()">
             <option value="asc" {% if order != "desc" %}selected{% endif %}>Ascending</option>
             <option value="desc" {% if order == "desc" %}selected{% endif %}>Descending</option>
           </select>

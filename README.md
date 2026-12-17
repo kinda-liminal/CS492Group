@@ -95,7 +95,7 @@ Use the page links under the list to see the rest.
   condition, and whether the book is in stock. Then select **Search**. If a price is not a valid number,
   the error shows in the menu and the list is not filtered by price.
 - **Sort:** Select **Sort** to open the menu. You can sort by title, author, or price, in ascending or
-  descending order. Then select **Search**. The list sorts by title when you do not pick one.
+  descending order. The list sorts as soon as you pick. The list sorts by title when you do not pick one.
 - **Clear:** Select **Clear** to take off the search, the filters, and the sort.
 - **Add a book:** Select **Add a book**, fill in the boxes, and select **Add book**. The ISBN is optional,
   because many books from before 1970 have none. If you enter one, it must be a valid ISBN-10 or ISBN-13,
